@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p analysis-output
+          mkdir -p analysis-output "$RUNNER_TEMP/ghidra-project"
           "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" AntumbraAnalysis \
             -import antumbra_mt6789.exe \
             -scriptPath tools/ghidra \
