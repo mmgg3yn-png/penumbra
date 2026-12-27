@@ -55,7 +55,7 @@ jobs:
           "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" AntumbraAnalysis \
             -import antumbra_mt6789.exe \
             -scriptPath tools/ghidra \
-            -postScript ExportDecompilation.py "$GITHUB_WORKSPACE/analysis-output" \
+            -postScript ExportDecompilation.java "$GITHUB_WORKSPACE/analysis-output" \
             -deleteProject
 
       - name: Save decompilation and analysis metadata
