@@ -1,0 +1,67 @@
+name: Reverse engineer original Antumbra executable
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'antumbra_mt6789.exe'
+      - '.github/workflows/analyze-original.yml'
+      - 'tools/ghidra/**'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download latest Ghidra release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest",
+              headers={"Accept": "application/vnd.github+json", "User-Agent": "antumbra-re-analysis"}
+          )
+          release = json.load(urllib.request.urlopen(req))
+          assets = [a for a in release["assets"] if a["name"].endswith(".zip") and a["name"].startswith("ghidra_")]
+          if not assets:
+              raise SystemExit("No Ghidra ZIP asset found in latest release")
+          asset = assets[0]
+          print("Downloading", asset["name"])
+          urllib.request.urlretrieve(asset["browser_download_url"], "/tmp/ghidra.zip")
+          PY
+          mkdir -p "$RUNNER_TEMP/ghidra"
+          unzip -q /tmp/ghidra.zip -d "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_HOME=$(find "$RUNNER_TEMP/ghidra" -mindepth 1 -maxdepth 1 -type d | head -n1)" >> "$GITHUB_ENV"
+
+      - name: Decompile original x64 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p analysis-output
+          "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" AntumbraAnalysis \
+            -import antumbra_mt6789.exe \
+            -scriptPath tools/ghidra \
+            -postScript ExportDecompilation.py "$GITHUB_WORKSPACE/analysis-output" \
+            -deleteProject
+
+      - name: Save decompilation and analysis metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: antumbra-x64-ghidra-analysis
+          path: analysis-output/
+          if-no-files-found: error
+          retention-days: 30
